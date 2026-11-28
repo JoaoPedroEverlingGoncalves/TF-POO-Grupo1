@@ -1,6 +1,7 @@
 package br.edu.exemplo.dados;
-
-
+//alteração feita (JPEG)
+import br.edu.exemplo.servico.GerenciadorEventos;
+//
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;

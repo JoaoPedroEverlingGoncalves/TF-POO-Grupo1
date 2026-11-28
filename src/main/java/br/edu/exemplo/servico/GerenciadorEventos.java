@@ -1,9 +1,12 @@
-package br.edu.exemplo.dados;
+package br.edu.exemplo.servico;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
+//primeira alteração feita (JPEG)
+import br.edu.exemplo.dados.Evento;
+import br.edu.exemplo.dados.Venda;
+//
 public class GerenciadorEventos {
     private static GerenciadorEventos instance = null;
 
