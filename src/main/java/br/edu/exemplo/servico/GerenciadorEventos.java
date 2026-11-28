@@ -15,7 +15,9 @@ public class GerenciadorEventos {
 
     private List<Venda> vendas = new ArrayList<>();
     private List<Evento> eventos = new ArrayList<>();
-  
+//lista de modalidade dos eventos(JPEG) (eles tem a promoção)
+    private List<ModalidadeEvento> modalidade = new ArrayList<>(); 
+// 
     public static GerenciadorEventos getInstance() {
       if (instance == null) {
           instance = new GerenciadorEventos();
@@ -27,7 +29,17 @@ public class GerenciadorEventos {
       this.vendas = new ArrayList<>();
       this.eventos = new ArrayList<>();
     }
-
+    //----------- Modalidades (JPEG) ---------
+    public void cadastrarModalidade(ModalidadeEvento modalidade){
+        modalidades.add(modalidade);
+    }
+    
+    public ModalidadeEvento buscarModalidade(String eventoId){
+        Optional<Modalidade> modalidade = modalidades.stream()
+                .filter(m -> m.getEventoId().equals(eventoId))
+                .findFirst();
+        return modalidade.orElse(null); 
+    }
     // ---------- Eventos ----------
 
 
@@ -105,7 +117,11 @@ public class GerenciadorEventos {
             throw new IllegalArgumentException("A capacidade do evento já atingiu seu limite"); 
         }
         //o calculo "vendidos + novos <= capacidade" tem que ser true pra poder seguir o código
-        //obs: lembrar que venda é um objeto, vendas é uma lista de vendas e ingressos é uma lista em getIngressos
+        //obs: lembrar que venda é um objeto, vendas é uma lista de vendas 
+        // e ingressos é uma lista em getIngressos
+        
+    // O limite de cotas promocionais foi atingido? 
+        
     }
     private int contarIngressosVendidos(String eventoId){
         return vendas.stream()
