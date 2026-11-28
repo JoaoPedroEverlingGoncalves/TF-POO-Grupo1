@@ -19,7 +19,7 @@ public class Venda {
         this.comprador = comprador.trim();
         this.dataHora = dataHora;
     }
-
+   
     @Override
     public String toString() {
       return "Venda [id=" + id + ", comprador=" + comprador + ", dataHora=" + dataHora + ", evento=" + evento + "]";

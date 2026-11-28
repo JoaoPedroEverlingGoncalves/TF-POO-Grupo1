@@ -53,5 +53,42 @@ public class GerenciadorEventos {
     public List<Venda> getVendas() {
         return vendas;
     }
+
+    //registrarVenda (JPEG)
+    public void registrarVenda(Venda venda){
+        validarVenda(venda);
+        vendas.add(venda); 
+    }
+    private void validarVenda(Venda venda){
+    //A venda existe ?
+        if(venda ==null){
+            throw new IllegalArgumentException("A venda não existe");
+        }
+    //Tem pelo menos um ingresso? 
+        if(venda.getIngressos().isEmpty()){
+            throw new IllegalArgumentException("A venda deve ter pelo menos um ingresso");
+        }
+    //O ID da venda já está sendo usado?
+        boolean idExiste = vendas.stream()
+                .anyMatch(v->v.getId().equals(venda.getId()));
+        if (idExiste){
+            throw new IllegalArgumentException("O id da venda: " + venda.getId() + " já está sendo usado");
+        }
+    //O evento da venda existe no gerenciador e não é passado
+        if(venda.getEvento()==null){ 
+            throw new IllegalArgumentException("A venda precisa ter ligação com algum evento");
+        }
+        Evento evento = buscarEvento(venda.getEvento().getId());
+        if(evento==null){
+            throw new IllegalArgumentException("O evento da venda não existe");
+        }
+        boolean passado = evento.isPassado();
+        if(passado){
+            throw IllegalArgumentException("O evento já passou, não é possível vender um ingresso");
+    }
+    // private int contarIngressosVendidos(String eventoId){
+
+    // }
   
+    }
 }
