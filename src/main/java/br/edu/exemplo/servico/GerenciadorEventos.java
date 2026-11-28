@@ -121,8 +121,28 @@ public class GerenciadorEventos {
         // e ingressos é uma lista em getIngressos
         
     // O limite de cotas promocionais foi atingido? 
-        
-    }
+        //qual a modalidade do evento? Cada evento tem sua propria modalidade e promoções
+        ModalidadeEvento modalidade = buscarModalidade(venda.getEvento().getId());
+        long novosPromocionais = venda.getIngressos().stream()
+                .filter(i->i instanceof Promocional)
+                //filtra os ingressos que são promocionaiis
+                .count();  
+                //devolve o numero de ingressos promocionais novos
+        if(novosPromocionais>0){
+            if(modalidade == null){
+                throw new IllegalArgumentException("Esse evento não possui modalidade");
+            }
+            long promocionaisVendidos = contarPromocionaisVendidos(venda.getEvento().getId());
+            if(promocionaisVendidos + novosPromocionais > modalidade.getLimitePromocional()){
+                throw new IllegalArgumentException("Não há vagas promocionais restantes");
+            }
+            //a lógica do calculo é a mesma que da condição anterior,
+            //a soma dos novos promocionais e os promocionais ja vendidos 
+            //não podem ser maior que o total de ingressos promocionais disponíveis
+          }
+        }
+
+    
     private int contarIngressosVendidos(String eventoId){
         return vendas.stream()
                .filter(v->v.getEvento().getId().equals(eventoId))
@@ -132,6 +152,15 @@ public class GerenciadorEventos {
                .sum(); 
                //soma os os ingressos vendidos 
     }
-  
+    private long contarPromocionaisVendidos(String eventoId){
+        return vendas.stream()
+               .filter(v->v.getEvento().getId().equals(eventoId))
+               //pega as vendas do evento dado 
+               .flatMap(v->v.getIngressos().stream())
+             // transformar cada venda na sua respectiva lista de ingressos pra poder filtrar por promocionais
+               .filter(i->i instanceof Promocional)
+               .count();
+            //devolve a quantidade de ingressos promocionais que já estão vendidos
+    }
     
 }
