@@ -6,9 +6,12 @@ import java.util.Optional;
 //importações feitas por (JPEG):
 import java.util.HashSet; 
 import java.util.Set; 
-//primeira alteração feita (JPEG)
-import br.edu.exemplo.dados.Evento;
-import br.edu.exemplo.dados.Venda;
+//primeira alteração feita (JPEG) / segunda alteração feita (LEO LHANS)
+import br.edu.exemplo.modelo.Evento;
+import br.edu.exemplo.modelo.Ingresso;
+import br.edu.exemplo.modelo.ModalidadeEvento;
+import br.edu.exemplo.modelo.Promocional;
+import br.edu.exemplo.modelo.Venda;
 //
 public class GerenciadorEventos {
     private static GerenciadorEventos instance = null;
@@ -16,7 +19,7 @@ public class GerenciadorEventos {
     private List<Venda> vendas = new ArrayList<>();
     private List<Evento> eventos = new ArrayList<>();
 //lista de modalidade dos eventos(JPEG) (eles tem a promoção)
-    private List<ModalidadeEvento> modalidade = new ArrayList<>(); 
+    private List<ModalidadeEvento> modalidades = new ArrayList<>(); 
 // 
     public static GerenciadorEventos getInstance() {
       if (instance == null) {
@@ -35,7 +38,7 @@ public class GerenciadorEventos {
     }
     
     public ModalidadeEvento buscarModalidade(String eventoId){
-        Optional<Modalidade> modalidade = modalidades.stream()
+        Optional<ModalidadeEvento> modalidade = modalidades.stream() 
                 .filter(m -> m.getEventoId().equals(eventoId))
                 .findFirst();
         return modalidade.orElse(null); 
@@ -99,7 +102,7 @@ public class GerenciadorEventos {
         }
         boolean passado = evento.isPassado();
         if(passado){
-            throw IllegalArgumentException("O evento já passou, não é possível vender um ingresso");
+            throw new IllegalArgumentException("O evento já passou, não é possível vender um ingresso");
     }
     //O CPF é repetido dentro da mesma venda?
         Set<String> cpfVistos = new HashSet<>(); 
