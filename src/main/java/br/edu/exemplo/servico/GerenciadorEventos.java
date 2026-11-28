@@ -3,6 +3,9 @@ package br.edu.exemplo.servico;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+//importações feitas por (JPEG):
+import java.util.HashSet; 
+import java.util.Set; 
 //primeira alteração feita (JPEG)
 import br.edu.exemplo.dados.Evento;
 import br.edu.exemplo.dados.Venda;
@@ -86,9 +89,33 @@ public class GerenciadorEventos {
         if(passado){
             throw IllegalArgumentException("O evento já passou, não é possível vender um ingresso");
     }
-    // private int contarIngressosVendidos(String eventoId){
-
-    // }
-  
+    //O CPF é repetido dentro da mesma venda?
+        Set<String> cpfVistos = new HashSet<>(); 
+        //set não aceita repetidos
+        for(Ingresso ingresso : venda.getIngressos()){
+            boolean cpfNovo = cpfVistos.add(ingresso.getParticipanteCpf());
+            if(!cpfNovo){ //se o cpf não for novo, da erro
+                throw new IllegalArgumentException("CPF repetido na mesma venda: " + ingresso.getParticipanteCpf());
+            }
+        }
+    //A capacidade do evento permite a venda?
+        int vendidos = contarIngressosVendidos(venda.getEvento().getId());
+        int novos = venda.getIngressos().size();
+        if(vendidos + novos > venda.getEvento().getCapacidade()){
+            throw new IllegalArgumentException("A capacidade do evento já atingiu seu limite"); 
+        }
+        //o calculo "vendidos + novos <= capacidade" tem que ser true pra poder seguir o código
+        //obs: lembrar que venda é um objeto, vendas é uma lista de vendas e ingressos é uma lista em getIngressos
     }
+    private int contarIngressosVendidos(String eventoId){
+        return vendas.stream()
+               .filter(v->v.getEvento().getId().equals(eventoId))
+               //pega todas as vendas de ingressos do evento fornecido
+               .mapToInt(v->v.getIngressos().size())
+               //pega o tamanho da lista de ingressos, pra ver quantos ingressos tem 
+               .sum(); 
+               //soma os os ingressos vendidos 
+    }
+  
+    
 }
