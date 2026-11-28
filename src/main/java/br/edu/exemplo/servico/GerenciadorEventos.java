@@ -162,5 +162,34 @@ public class GerenciadorEventos {
                .count();
             //devolve a quantidade de ingressos promocionais que já estão vendidos
     }
+        //--------- Disponibilidade --------  
+        
+        //disponibilidade = capacidade - vendidos , logica pro código
+
+        public int consultarDisponibilidade(String eventoId){
+            Evento evento = buscarEvento(eventoId);
+            //verificar se o evento existe
+            if(evento==null){
+                throw new IllegalArgumentException("O Evento não foi encontrado");
+            }
+
+            int vendidos = contarIngressosVendidos(eventoId); 
+            int capacidadeIngressos = evento.getCapacidade();
+
+            return capacidadeIngressos - vendidos; 
+        }
+        public int consultarDisponibilidadePromocional(String eventoId){
+            ModalidadeEvento modalidade = buscarModalidade(eventoId);
+            //vevrificar se a modalidade existe
+            if(modalidade==null){
+                return 0; 
+            }
+            int vendidos = (int) contarPromocionaisVendidos(eventoId);   
+            int limitePromocionais = modalidade.getLimitePromocional();
+
+            return limitePromocionais-vendidos; 
+             
+        }
+
     
 }
