@@ -186,7 +186,6 @@ Quem usa um ingresso (a `Venda`, as consultas) chama apenas
 versão da subclasse correta. Não existe nenhum `instanceof` nem `if` por tipo
 para decidir preço em todo o sistema. Por isso `Venda.calcularValorTotal()` é uma
 soma simples sobre uma lista que mistura os quatro tipos de ingresso.
-
 ### Validações no modelo
 
 - `Evento`: id, título, local, data e horário obrigatórios; capacidade maior que
