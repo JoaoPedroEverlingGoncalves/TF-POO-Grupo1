@@ -63,6 +63,7 @@ A `Venda` soma os preços chamando `calcularPreco` em cada ingresso, sem `if` ne
 | Evento existe | "O evento da venda não existe" |
 | Evento não é passado | "O evento já passou, não é possível vender um ingresso" |
 | CPF não repetido na venda | "CPF repetido na mesma venda" |
+| O id de cada ingresso não foi usado | "O id do ingresso ... já está sendo usado" |
 | Capacidade | "A capacidade do evento já atingiu seu limite" |
 | Cota promocional | "Não há vagas promocionais restantes" |
 
