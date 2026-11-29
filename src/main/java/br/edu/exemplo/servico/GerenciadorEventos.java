@@ -1,6 +1,7 @@
 package br.edu.exemplo.servico;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -266,6 +267,19 @@ public class GerenciadorEventos {
         vendasPorId.values().forEach(this::cadastrarVenda); 
         //cadastra cada venda (o valor do map) no Gerenciador 
         
+    }
+    //----- Consultas repassando para ConsultasGerenciais----
+    //eventos marcados e que ainda não foram realizados:
+    public List<Evento> listarEventosFuturos(){
+        return new ConsultasGerenciais(eventos,vendas).listarEventosFuturos(); 
+    }
+    //BigDecimal: representa números decimais com precisão arbitrária e controle explícito de arredondamento
+    public BigDecimal calcularArrecadacaoTotal(String eventoId){
+        return new ConsultasGerenciais(eventos, vendas).calcularArrecadacaoTotal(eventoId);
+    }
+    //eventos já realizados:
+    public List<Evento> listarEventosRealizados(){
+        return new ConsultasGerenciais(eventos,vendas).eventosPassados(); 
     }
 
 
