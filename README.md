@@ -261,3 +261,46 @@ java -cp target/classes br.edu.exemplo.TesteVenda
 de execução, depois de 12/12/2026 nenhum evento dos CSV aceita novas vendas.
 Nesse caso, é preciso cadastrar um evento com data futura (e a sua modalidade)
 antes de demonstrar a venda válida.
+---
+
+## Parte C – Interface Vaadin, README e demonstração
+
+Nesta parte implementamos a interface web (pacote `br.edu.exemplo.ui`) com Vaadin. A interface **só chama** o `GerenciadorEventos` e a `ConsultasGerenciais`; nenhuma regra de negócio fica nas telas.
+
+### Como executar
+
+Requisitos: Java 21 ou superior e Maven (o projeto traz o `mvnw`). Rode na **raiz do repositório**, porque os CSV são lidos a partir da pasta `dados/`:
+
+    ./mvnw spring-boot:run
+
+Depois abra http://localhost:8080. A primeira execução baixa as dependências e demora mais.
+
+### Telas
+
+| Tela | Endereço | O que faz |
+| --- | --- | --- |
+| Eventos | `/` | Grids de eventos futuros e realizados, com vagas, ocupação e arrecadação. |
+| Novo evento | `/novo-evento` | Cadastra evento e modalidade (desconto e cota promocionais); mostra o erro de ID duplicado. |
+| Registrar venda | `/registrar-venda` | Monta uma venda com vários ingressos e confirma; exibe a mensagem da regra violada. |
+| Vendas | `/vendas` | Lista as vendas de um evento e os ingressos da venda selecionada. |
+| Consultas | `/consultas` | Arrecadação por modalidade, entrada antecipada por evento, ranking e ocupação. |
+
+### Decisões da interface
+
+**1. Carga dos dados uma única vez.** A classe `CargaInicial` implementa `CommandLineRunner` e chama `carregarDadosIniciais()` quando o app sobe. Como o `GerenciadorEventos` é Singleton e a carga falha se for repetida, ela não pode ficar dentro de uma tela, que seria recriada a cada acesso.
+
+**2. Erros do serviço viram mensagem na tela.** Cada botão captura a exceção do serviço (`RuntimeException`) e mostra o texto dela em uma `Notification`. Assim, a mensagem da regra violada (capacidade, cota promocional, CPF repetido, evento passado) é exatamente a do serviço.
+
+**3. IDs gerados pela interface.** O usuário não digita o ID da venda nem do ingresso: a tela gera IDs únicos (`VUI-...` e `ING-...`) para não violar a regra de IDs únicos.
+
+**4. Dados em memória.** Os dados vivem na memória do Singleton. Ao reiniciar o app, eventos e vendas cadastrados pela interface se perdem e a carga dos CSV roda de novo.
+
+### Roteiro da demonstração
+
+1. **Carga de dados:** abrir a tela Eventos e mostrar os 5 eventos (futuros e realizados) com vagas, ocupação e arrecadação.
+2. **Venda válida com modalidades mistas:** em Registrar venda, escolher um evento futuro (E003 ou E005), adicionar uma Inteira, uma Meia (com justificativa) e um VIP, com CPFs diferentes de 11 dígitos, e confirmar. Mostrar o total na mensagem.
+3. **Venda inválida:** tentar vender no E001, que já passou (mensagem de evento passado), e tentar uma venda com mais ingressos promocionais do que a cota restante em um evento futuro (mensagem de cota). Voltar em Eventos e mostrar que nada ficou pela metade.
+4. **Consultas gerenciais:** abrir a tela Consultas e mostrar arrecadação por modalidade, ranking e ocupação.
+5. **Entrada antecipada:** na mesma tela, mostrar a quantidade de ingressos com entrada antecipada por evento (os VIP) e explicar que vem do método `permiteEntradaAntecipada()`.
+
+Observação: os CSV têm eventos de datas diferentes e `isPassado()` depende do dia da execução. Depois de 12/12/2026, nenhum evento dos CSV aceita venda nova; nesse caso, cadastrar um evento futuro em Novo evento antes do passo 2.
