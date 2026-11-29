@@ -21,7 +21,7 @@ Depois abra http://localhost:8080. Os dados são carregados sozinhos ao iniciar 
 | `modelo` | `Evento`, `ModalidadeEvento`, `Venda`, `Ingresso` (abstrata) e as subclasses `Inteira`, `MeiaEntrada`, `VIP`, `Promocional` | A |
 | `servico` | `ConsultasGerenciais` (Stream API) | A |
 | `servico` | `GerenciadorEventos` (carga, regras de venda, disponibilidade) | B |
-| `dados` | `LeitorDadosCsv` (fornecido pelo professor) | B |
+| `dados` | `LeitorDadosCsv` (fornecido pelo nosso professor) | B |
 | `ui` | Telas Vaadin e `CargaInicial` | C |
 
 A interface só chama o `GerenciadorEventos` e a `ConsultasGerenciais`: nenhuma regra de negócio fica na tela.
