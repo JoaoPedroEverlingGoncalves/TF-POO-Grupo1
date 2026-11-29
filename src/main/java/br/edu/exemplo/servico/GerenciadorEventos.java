@@ -135,6 +135,17 @@ public class GerenciadorEventos {
                 throw new IllegalArgumentException("CPF repetido na mesma venda: " + ingresso.getParticipanteCpf());
             }
         }
+        // O id de algum ingresso já está sendo usado (em outras vendas ou nesta)?
+        Set<String> idsUsados = new HashSet<>();
+            vendas.stream()
+                .flatMap(v -> v.getIngressos().stream())
+                .forEach(i -> idsUsados.add(i.getId()));
+        for (Ingresso ingresso : venda.getIngressos()) {
+            boolean idNovo = idsUsados.add(ingresso.getId());
+            if (!idNovo) { // se o id não for novo, dá erro
+                throw new IllegalArgumentException("O id do ingresso " + ingresso.getId() + " já está sendo usado");
+            }
+        }
         // A capacidade do evento permite a venda?
         int vendidos = contarIngressosVendidos(evento.getId());
         int novos = venda.getIngressos().size();
