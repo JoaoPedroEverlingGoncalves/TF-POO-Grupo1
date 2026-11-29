@@ -1,11 +1,12 @@
 package br.edu.exemplo.servico;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-//importações feitas por (JPEG):
+
 import java.util.HashSet;
 import java.util.Set;
 import java.util.HashMap;
@@ -16,7 +17,7 @@ import br.edu.exemplo.dados.LeitorDadosCsv.EventoCsv;
 import br.edu.exemplo.dados.LeitorDadosCsv.IngressoCsv;
 import br.edu.exemplo.dados.LeitorDadosCsv.ModalidadeEventoCsv;
 import br.edu.exemplo.dados.LeitorDadosCsv.VendaCsv;
-//primeira alteração feita (JPEG) / segunda alteração feita (LEO LHANS)
+
 import br.edu.exemplo.modelo.Evento;
 import br.edu.exemplo.modelo.Ingresso;
 import br.edu.exemplo.modelo.Inteira;
@@ -26,13 +27,14 @@ import br.edu.exemplo.modelo.Promocional;
 import br.edu.exemplo.modelo.VIP;
 import br.edu.exemplo.modelo.Venda;
 
-//
+
 public class GerenciadorEventos {
     private static GerenciadorEventos instance = null;
 
     private List<Venda> vendas = new ArrayList<>();
     private List<Evento> eventos = new ArrayList<>();
-    // lista de modalidade dos eventos(JPEG) (eles tem a promoção)
+    // lista de modalidade dos eventos
+    // configuração promocional de cada evento (desconto e cota de ingressos promocionais)
     private List<ModalidadeEvento> modalidades = new ArrayList<>();
 
     //
@@ -48,7 +50,7 @@ public class GerenciadorEventos {
         this.eventos = new ArrayList<>();
     }
 
-    // ----------- Modalidades (JPEG) ---------
+    // ----------- Modalidades ---------
     public void cadastrarModalidade(ModalidadeEvento modalidade) {
         modalidades.add(modalidade);
     }
@@ -81,7 +83,7 @@ public class GerenciadorEventos {
     }
 
     // ---------- Vendas ----------
-
+    // guarda a venda SEM validar (usado pela carga inicial, que tem vendas de eventos já passados)
     public void cadastrarVenda(Venda venda) {
         vendas.add(venda);
     }
@@ -90,7 +92,8 @@ public class GerenciadorEventos {
         return vendas;
     }
 
-    // registrarVenda (JPEG)
+    // registrarVenda 
+    // valida a venda inteira e só depois guarda 
     public void registrarVenda(Venda venda) {
         validarVenda(venda);
         vendas.add(venda);
@@ -133,9 +136,9 @@ public class GerenciadorEventos {
             }
         }
         // A capacidade do evento permite a venda?
-        int vendidos = contarIngressosVendidos(venda.getEvento().getId());
+        int vendidos = contarIngressosVendidos(evento.getId());
         int novos = venda.getIngressos().size();
-        if (vendidos + novos > venda.getEvento().getCapacidade()) {
+        if (vendidos + novos > evento.getCapacidade()) {
             throw new IllegalArgumentException("A capacidade do evento já atingiu seu limite");
         }
         // o calculo "vendidos + novos <= capacidade" tem que ser true pra poder seguir
@@ -146,7 +149,7 @@ public class GerenciadorEventos {
         // O limite de cotas promocionais foi atingido?
         // qual a modalidade do evento? Cada evento tem sua propria modalidade e
         // promoções
-        ModalidadeEvento modalidade = buscarModalidade(venda.getEvento().getId());
+        ModalidadeEvento modalidade = buscarModalidade(evento.getId());
         long novosPromocionais = venda.getIngressos().stream()
                 .filter(i -> i instanceof Promocional)
                 // filtra os ingressos que são promocionaiis
@@ -156,13 +159,13 @@ public class GerenciadorEventos {
             if (modalidade == null) {
                 throw new IllegalArgumentException("Esse evento não possui modalidade");
             }
-            long promocionaisVendidos = contarPromocionaisVendidos(venda.getEvento().getId());
+            long promocionaisVendidos = contarPromocionaisVendidos(evento.getId());
             if (promocionaisVendidos + novosPromocionais > modalidade.getLimitePromocional()) {
                 throw new IllegalArgumentException("Não há vagas promocionais restantes");
             }
             // a lógica do calculo é a mesma que da condição anterior,
             // a soma dos novos promocionais e os promocionais ja vendidos
-            // não podem ser maior que o total de ingressos promocionais disponíveis
+             // não pode ser maior que o limite (cota) promocional do evento
         }
     }
 
@@ -206,7 +209,7 @@ public class GerenciadorEventos {
 
     public int consultarDisponibilidadePromocional(String eventoId) {
         ModalidadeEvento modalidade = buscarModalidade(eventoId);
-        // vevrificar se a modalidade existe
+         // verificar se a modalidade existe (sem modalidade não há cota promocional, devolve 0)
         if (modalidade == null) {
             return 0;
         }
@@ -246,9 +249,9 @@ public class GerenciadorEventos {
             Venda venda  = vendasPorId.get(i.vendaId());  //conferir pra ver se a venda seleciona está presente 
             if(venda == null){
                 throw new IllegalArgumentException("Ingresso " + i.id() + " pertence a uma venda inexistente: " + i.vendaId()); 
-                //CONFERIR O TIPO DE MODALIDADE:
             }
-            Ingresso ingresso; // a variavel é modificada a cada volta do laço, por isso fica "dentro" do for 
+            Ingresso ingresso; // declarada dentro do for, cada linha do CSV cria um novo ingresso
+            //conferir o tipo de modalidade 
             if(i.modalidade().equals("INTEIRA")){ 
                   ingresso = new Inteira(i.id(),i.participanteNome(),i.participanteCpf());
             }else if(i.modalidade().equals("MEIA_ENTRADA")){
@@ -259,15 +262,37 @@ public class GerenciadorEventos {
                  ingresso = new Promocional(i.id(),i.participanteNome(),i.participanteCpf());
             }else{
                 throw new IllegalArgumentException("Modalidade desconhecidade " + i.modalidade());
-            } //ADIONA O INGRESSO A VENDA CORRESPONDENTE
+            } //adiciona o ingresso a venda correspondente
             venda.adicionarIngresso(ingresso);     
         }
         
         vendasPorId.values().forEach(this::cadastrarVenda); 
-        //cadastra cada venda (o valor do map) no Gerenciador 
+        //cadastra cada venda (o valor do map) no Gerenciador, sem validar
+        //usamos cadastrarVenda e não registrarVenda porque há vendas de eventos já passados na carga (cadastra venda tem verificação)
         
     }
-
+    //----- Consultas repassando para ConsultasGerenciais----
+    //eventos marcados e que ainda não foram realizados:
+    public List<Evento> listarEventosFuturos(){
+        return new ConsultasGerenciais(eventos,vendas).listarEventosFuturos(); 
+    }
+    //BigDecimal: representa números decimais com precisão arbitrária e controle explícito de arredondamento
+    //arrecadação total do evento (soma do valor de todas as suas vendas)
+    public BigDecimal calcularArrecadacaoTotal(String eventoId){
+        return new ConsultasGerenciais(eventos, vendas).calcularArrecadacaoTotal(eventoId);
+    }
+    //eventos já realizados:
+    public List<Evento> listarEventosRealizados(){
+        return new ConsultasGerenciais(eventos,vendas).eventosPassados(); 
+    }
+    //ocupação atual do evento (percentual = vendidos x 100 / capacidade):
+    public BigDecimal  consultarPercentualOcupacaoEvento(String eventoId){
+        Evento evento = buscarEvento(eventoId); 
+        if(evento== null){
+            throw new IllegalArgumentException("O evento fornecido não existe"); 
+        }
+        return new ConsultasGerenciais(eventos, vendas).percentualOcupacao(evento); 
+    }
 
 }
 
