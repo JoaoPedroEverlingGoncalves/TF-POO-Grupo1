@@ -119,4 +119,4 @@ java -cp target/classes br.edu.exemplo.TesteVenda
 4. Venda inválida: promocionais acima da cota.
 5. Consultas gerenciais, com a entrada antecipada.
 
-**Atenção à data:** depois de 12/12/2026 nenhum evento dos CSV aceita venda. Nesse caso, cadastre antes um evento com data futura em “Novo evento”.
+**Cuidado: atenção à data:** depois de 12/12/2026 nenhum evento dos CSV aceita venda. Nesse caso, tem que cadastrar antes um evento com data futura em “Novo evento”.
