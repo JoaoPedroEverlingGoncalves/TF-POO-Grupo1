@@ -281,7 +281,14 @@ public class GerenciadorEventos {
     public List<Evento> listarEventosRealizados(){
         return new ConsultasGerenciais(eventos,vendas).eventosPassados(); 
     }
-
+    //ocupação atual do evento:
+    public BigDecimal  consultarPercentualOcupacaoEvento(String eventoId){
+        Evento evento = buscarEvento(eventoId); 
+        if(evento== null){
+            throw new IllegalArgumentException("O evento fornecido não existe"); 
+        }
+        return new ConsultasGerenciais(eventos, vendas).percentualOcupacao(evento); 
+    }
 
 }
 
