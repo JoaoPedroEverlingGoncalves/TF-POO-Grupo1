@@ -1,7 +1,6 @@
 # TF-POO-Grupo1 – Sistema de Gestão de Eventos e Ingressos
 
-João Pedro Everling Gonçalves / João Guilherme Grais Dias / Leonardo Lahn Fernandes
-           (26108132)                 (26111282)                 (26111277)
+João Pedro Everling Gonçalves (26108132) /João Guilherme Grais Dias (26111282)  /Leonardo Lahn Fernandes (26111277)
 
 Sistema em **Java** com interface **Vaadin** para cadastrar eventos, vender ingressos em quatro modalidades e consultar ocupação e arrecadação. Os dados ficam em memória e a carga inicial vem dos CSV da pasta `dados/`.
 
