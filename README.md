@@ -269,7 +269,7 @@ Nesta parte implementamos a interface web (pacote `br.edu.exemplo.ui`) com Vaadi
 
 ### Como executar
 
-Requisitos: Java 25 e Maven (o projeto traz o `mvnw`). Rode na **raiz do repositório**, porque os CSV são lidos a partir da pasta `dados/`:
+Requisitos: Java 21 ou superior e Maven (o projeto traz o `mvnw`). Rode na **raiz do repositório**, porque os CSV são lidos a partir da pasta `dados/`:
 
     ./mvnw spring-boot:run
 
