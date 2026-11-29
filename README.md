@@ -1,306 +1,123 @@
-# TF-POO-Grupo1
+# TF-POO-Grupo1 – Sistema de Gestão de Eventos e Ingressos
+
 João Pedro Everling Gonçalves / João Guilherme Grais Dias / Leonardo Lahn Fernandes
+           (26108132)                 (26111282)                 (26111277)
 
-## Parte A – Modelo de domínio, polimorfismo e consultas com Stream
+Sistema em **Java** com interface **Vaadin** para cadastrar eventos, vender ingressos em quatro modalidades e consultar ocupação e arrecadação. Os dados ficam em memória e a carga inicial vem dos CSV da pasta `dados/`.
 
-Nesta parte implementamos o núcleo do sistema: o modelo de domínio (pacote
-`br.edu.exemplo.modelo`) e as consultas gerenciais com Stream API (pacote
-`br.edu.exemplo.servico`). As demais partes do trabalho (carga dos CSV, regras de
-venda e interface Vaadin) usam as classes descritas aqui.
+## Como executar
 
-### Classes implementadas
+Requisitos: Java 21 ou superior.
 
-| Classe | Responsabilidade |
-|---|---|
-| `Evento` | Dados do evento (id, título, descrição, data, horário, local, capacidade, preço-base) e o método `isPassado()`. |
-| `ModalidadeEvento` | Configuração promocional de um evento: desconto percentual (0 a 100) e limite de ingressos promocionais. |
-| `Ingresso` (abstrata) | Dados comuns a todo ingresso e os métodos abstratos `calcularPreco(...)` e `permiteEntradaAntecipada()`. |
-| `Inteira`, `MeiaEntrada`, `VIP`, `Promocional` | Subclasses de `Ingresso`, cada uma com o seu preço e o seu benefício. |
-| `Venda` | Agrupa os ingressos de uma compra e calcula o valor total. |
-| `ConsultasGerenciais` | Consultas com Stream: eventos futuros e passados, arrecadação, ocupação, ranking e entrada antecipada. |
+```
+./mvnw spring-boot:run
+```
 
-### Decisões de modelagem
+Depois abra http://localhost:8080. Os dados são carregados sozinhos ao iniciar (5 eventos, 14 vendas, 290 ingressos).
 
-**1. Uso de `BigDecimal` para valores monetários.**
-Usamos `BigDecimal` em vez de `double` porque o `double` guarda valores decimais
-de forma aproximada (por exemplo, `0.1 + 0.2` resulta em `0.30000000000000004`).
-Em somas de vários ingressos isso geraria erros de centavos. O `BigDecimal` é
-exato e nos permite definir a regra de arredondamento. Criamos os valores a
-partir de `String` e fazemos as contas com `add`, `multiply` e `divide`, nunca
-com os operadores aritméticos.
+## Visão geral
 
-**2. Arredondamento `HALF_UP` com 2 casas decimais.**
-Definimos uma regra única para o sistema inteiro, nas constantes
-`Ingresso.ESCALA` (2) e `Ingresso.ARREDONDAMENTO` (`RoundingMode.HALF_UP`).
-Com `HALF_UP`, o valor exatamente no meio sobe (5,125 vira 5,13). Todas as
-subclasses e a `Venda` usam essas constantes, de modo que ninguém arredonda de
-forma diferente. Na `Promocional`, multiplicamos primeiro e dividimos por 100 só
-no final, para arredondar uma única vez e não acumular erro de centavos.
+| Pacote | Conteúdo | Parte |
+|---|---|---|
+| `modelo` | `Evento`, `ModalidadeEvento`, `Venda`, `Ingresso` (abstrata) e as subclasses `Inteira`, `MeiaEntrada`, `VIP`, `Promocional` | A |
+| `servico` | `ConsultasGerenciais` (Stream API) | A |
+| `servico` | `GerenciadorEventos` (carga, regras de venda, disponibilidade) | B |
+| `dados` | `LeitorDadosCsv` (fornecido pelo professor) | B |
+| `ui` | Telas Vaadin e `CargaInicial` | C |
 
-**3. Corte do "passado" por data + horário.**
-O método `Evento.isPassado()` compara a **data e o horário de início** com o
-momento atual. Assim, um evento que acontece hoje às 20h ainda é considerado
-futuro às 15h e passa a ser passado depois das 20h. Escolhemos esse critério
-porque é o que melhor representa o momento em que a venda deve ser encerrada.
-Também existe a versão `isPassado(LocalDateTime referencia)`, que recebe o
-"agora" como parâmetro e permite testar qualquer data sem depender do relógio.
-Como o resultado depende da data em que o sistema é executado, eventos dos
-arquivos CSV podem aparecer como passados ou futuros conforme o dia da execução.
+A interface só chama o `GerenciadorEventos` e a `ConsultasGerenciais`: nenhuma regra de negócio fica na tela.
 
-**4. Polimorfismo em `calcularPreco` e `permiteEntradaAntecipada`.**
-`Ingresso` é uma classe abstrata: declara os dois métodos sem implementá-los, e
-cada subclasse fornece a sua versão:
+## Parte A – Modelo, polimorfismo e consultas
 
-| Modalidade | Preço (P = preço-base, d = desconto promocional do evento) | Entrada antecipada |
+**Polimorfismo.** `Ingresso` é abstrata e declara `calcularPreco(...)` e `permiteEntradaAntecipada()`. Cada subclasse implementa a sua versão:
+
+| Modalidade | Preço (P = preço-base, d = desconto do evento) | Entrada antecipada |
 |---|---|---|
 | `Inteira` | P | não |
 | `MeiaEntrada` | 0,5 × P | não |
 | `VIP` | 1,5 × P | **sim** |
 | `Promocional` | P × (1 − d/100) | não |
 
-Quem usa um ingresso (a `Venda`, as consultas) chama apenas
-`ingresso.calcularPreco(evento, modalidade)` e o Java executa automaticamente a
-versão da subclasse correta. Não existe nenhum `instanceof` nem `if` por tipo
-para decidir preço em todo o sistema. Por isso `Venda.calcularValorTotal()` é uma
-soma simples sobre uma lista que mistura os quatro tipos de ingresso.
+A `Venda` soma os preços chamando `calcularPreco` em cada ingresso, sem `if` nem `instanceof` por tipo.
 
-### Validações no modelo
+**Decisões**
 
-- `Evento`: id, título, local, data e horário obrigatórios; capacidade maior que
-  zero; preço-base maior ou igual a zero.
-- `ModalidadeEvento`: desconto entre 0 e 100; limite promocional não negativo.
-- `Ingresso`: nome obrigatório e CPF com exatamente 11 dígitos numéricos. O CPF é
-  armazenado como `String` para preservar zeros à esquerda; não validamos os
-  dígitos verificadores, pois o enunciado não exige.
-- `MeiaEntrada`: exige justificativa e lança exceção se ela for vazia.
-- `Venda`: não aceita o mesmo CPF duas vezes na mesma venda (o mesmo CPF pode
-  aparecer em vendas diferentes).
+1. **`BigDecimal` com `HALF_UP` e 2 casas.** O `double` guarda decimais de forma aproximada (`0.1 + 0.2` dá `0.30000000000000004`), o que geraria erro de centavos nas somas. A regra de arredondamento está em `Ingresso.ESCALA` e `Ingresso.ARREDONDAMENTO`.
+2. **Passado = data + horário de início.** `Evento.isPassado()` compara o início do evento com o momento atual. Por isso, os CSV podem parecer passados ou futuros conforme o dia da execução.
+3. **Objetos imutáveis e validados.** Atributos `final`, sem setters, e exceção `IllegalArgumentException` com mensagem clara (CPF com 11 dígitos, nome obrigatório, justificativa na meia-entrada, CPF não repetido na mesma venda). O CPF é `String` para manter zeros à esquerda.
+4. **`Venda` recebe a `ModalidadeEvento`.** A `Promocional` precisa do desconto do evento para calcular o preço.
 
-Todas as validações lançam `IllegalArgumentException` com mensagem clara,
-impedindo que um objeto inválido seja criado. Os atributos são `final` e as
-classes não têm setters, portanto os objetos são imutáveis.
-As regras que dependem de outras vendas (capacidade do evento, cota
-promocional e venda para evento passado) não ficam no modelo: são validadas
-no `registrarVenda` do `GerenciadorEventos`.
+**Consultas com Stream** (`ConsultasGerenciais`): eventos futuros ordenados (`filter` + `sorted`), arrecadação por modalidade (`flatMap` + `groupingBy`), participantes com entrada antecipada por evento, percentual de ocupação e ranking por ingressos vendidos.
 
-### Diferenças em relação ao diagrama de classes
+## Parte B – Carga, regras de venda e disponibilidade
 
-- O construtor de `Venda` recebe também a `ModalidadeEvento` do evento, pois a
-  `Promocional` precisa do desconto para calcular o preço. Assim,
-  `calcularValorTotal()` continua sem parâmetros, como no diagrama.
-- Acrescentamos `Ingresso.getNomeModalidade()` (abstrato), usado para agrupar
-  a arrecadação por modalidade sem recorrer a `instanceof` ou `getClass()`.
-- Acrescentamos alguns getters e auxiliares: `Evento.getInicio()`,
-  `Ingresso.getParticipanteNome()`, `Ingresso.getJustificativa()`,
-  `Venda.getEvento()`, `Venda.getModalidadeEvento()` e `Venda.precoDe(...)`.
-- As consultas ficam em `ConsultasGerenciais`, que recebe as listas de eventos e
-  vendas. Os métodos `listarEventosFuturos()` e `calcularArrecadacaoTotal(...)`,
-  que o diagrama coloca no `GerenciadorEventos`, estão implementados nessa classe
-  e o `GerenciadorEventos` os repassa (ver Parte B).
+**Carga inicial.** Lemos os CSV na ordem eventos → modalidades → vendas → ingressos, porque cada etapa depende da anterior: uma `Venda` precisa do `Evento` e da `ModalidadeEvento`, e o ingresso entra na venda do seu `venda_id`. Dado inconsistente (evento ou venda inexistente, modalidade desconhecida) interrompe a carga com mensagem clara.
 
-### Consultas com Stream API
+**`cadastrarVenda` na carga, `registrarVenda` na tela.** Os CSV têm vendas de eventos já realizados, que o `registrarVenda` rejeitaria. Na carga usamos `cadastrarVenda` (só guarda); na interface usamos `registrarVenda` (valida).
 
-A classe `ConsultasGerenciais` implementa:
-
-1. `listarEventosFuturos()` – `filter` + `sorted` por data e horário.
-2. `arrecadacaoPorModalidade()` – `flatMap` + `groupingBy`, somando os preços de
-   cada grupo com `reducing`.
-3. `entradaAntecipadaPorEvento()` – conta, por evento, os ingressos cujo
-   `permiteEntradaAntecipada()` é verdadeiro (consulta obrigatória na demonstração).
-4. `percentualOcupacao(...)` e `rankingPorIngressosVendidos()` – ocupação em
-   percentual e ranking de eventos por ingressos vendidos.
-
-Também implementamos `eventosPassados()`, `ingressosVendidos(...)` e
-`calcularArrecadacaoTotal(...)`.
-
-### Testes
-
-O arquivo `TesteModelo.java` cria eventos, ingressos e vendas manualmente, sem
-depender dos CSV, e confere: o preço e o benefício de cada modalidade, o
-arredondamento `HALF_UP`, o total de uma venda com modalidades mistas, as
-validações (que devem lançar exceção), o `isPassado()` e todas as consultas.
-Cada verificação imprime `[OK]` ou `[FALHOU]`, e o programa termina com
-`TUDO OK.` quando tudo passa.
-
----
-
-## Parte B – Carga dos CSV, regras de venda e disponibilidade
-
-Nesta parte implementamos o serviço do sistema: a classe `GerenciadorEventos`
-(pacote `br.edu.exemplo.servico`), que carrega os dados dos arquivos CSV,
-valida e registra vendas, calcula a disponibilidade de ingressos e repassa as
-consultas gerenciais. Ela usa o modelo da Parte A e o `LeitorDadosCsv` fornecido
-pelo professor, e é usada pela interface Vaadin (Parte C).
-
-### Classes implementadas
-
-| Classe | Responsabilidade |
-|---|---|
-| `GerenciadorEventos` | Guarda as listas de eventos, modalidades e vendas; faz a carga inicial; valida e registra vendas; calcula disponibilidade; repassa as consultas para a `ConsultasGerenciais`. |
-| `LeitorDadosCsv` (fornecida pelo professor) | Lê os quatro arquivos CSV e devolve registros simples (`EventoCsv`, `ModalidadeEventoCsv`, `VendaCsv`, `IngressoCsv`). |
-| `TesteCarga` | Confere a carga: 5 eventos, 14 vendas e 290 ingressos. |
-| `TesteVenda` | Confere o `registrarVenda`: venda válida, cota promocional estourada e evento passado. |
-
-### Decisões
-
-**1. Ordem da carga.**
-A carga lê os arquivos na ordem eventos -> modalidades -> vendas -> ingressos,
-porque cada etapa depende da anterior: para criar uma `Venda` precisamos do
-`Evento` e da `ModalidadeEvento` dele já carregados, e cada ingresso é
-adicionado à venda a que pertence (identificada por `venda_id`). Se um registro
-aponta para algo que não existe (evento ou venda inexistente, modalidade
-desconhecida), a carga lança uma exceção com mensagem clara, em vez de seguir
-com dados incompletos. Para escolher a subclasse de cada ingresso, a carga
-confere o texto da coluna `modalidade` (`INTEIRA`, `MEIA_ENTRADA`, `VIP` ou
-`PROMOCIONAL`).
-
-**2. `cadastrarVenda` na carga e `registrarVenda` na tela.**
-Na carga usamos `cadastrarVenda`, que apenas guarda a venda, e não
-`registrarVenda`. Os CSV trazem vendas de eventos que já aconteceram (como o
-E004, de 12/09/2026), e o `registrarVenda` as rejeitaria pela regra do evento
-passado. Essas vendas são histórico, e o enunciado pede que a carga permita
-demonstrar eventos futuros e passados. A interface, por outro lado, usa
-`registrarVenda`, para validar as vendas novas.
-
-**3. Validação no `registrarVenda`.**
-O `registrarVenda` chama `validarVenda`, que confere todas as regras antes de
-guardar qualquer coisa; só se nenhuma regra falhar a venda é adicionada à lista.
-Quando uma regra falha, a exceção interrompe o método antes do `add`, então
-nenhum ingresso entra pela metade. Verificamos isso no `TesteVenda`: a
-disponibilidade do E005 era 43, uma venda com 7 ingressos promocionais foi
-rejeitada pela cota e a disponibilidade continuou 43.
-
-**4. Singleton no `GerenciadorEventos`.**
-A classe é um Singleton (`getInstance()` e construtor privado): existe uma única
-instância, que guarda as listas de eventos, modalidades e vendas. Assim, a
-interface, os testes e as consultas enxergam os mesmos dados. Como a instância é
-única, `carregarDadosIniciais()` deve ser chamado uma só vez; uma segunda
-chamada falha por id de evento repetido.
-
-**5. `instanceof Promocional` na contagem da cota.**
-Usamos `instanceof Promocional` apenas para contar os ingressos promocionais (a
-cota), em `validarVenda` e em `contarPromocionaisVendidos`. Nunca o usamos para
-decidir preço, que continua polimórfico (`calcularPreco`). Fizemos assim porque
-a classe `Ingresso` não tem um método que informe se o ingresso é promocional.
-Uma alternativa seria acrescentar `isPromocional()` em `Ingresso`, evitando o
-`instanceof`.
-
-**6. Consultas repassadas para a `ConsultasGerenciais`.**
-Os métodos `listarEventosFuturos`, `listarEventosRealizados`,
-`calcularArrecadacaoTotal` e `consultarPercentualOcupacaoEvento` criam uma
-`ConsultasGerenciais` com as listas do gerenciador e repassam a chamada. Assim a
-interface tem um único ponto de entrada (o gerenciador, como no diagrama) e a
-lógica das consultas, que já existe na Parte A, não é repetida.
-
-### Regras validadas em `registrarVenda`
-
-A venda só é guardada se **todas** as regras passam; se qualquer uma falhar, é
-lançada `IllegalArgumentException` e nada é registrado.
+**Venda “tudo ou nada”.** `registrarVenda` chama `validarVenda` antes de guardar. Se qualquer regra falha, a exceção sai antes do `add` e nenhum ingresso entra.
 
 | Regra | Mensagem |
 |---|---|
-| A venda existe | "A venda não existe" |
-| Tem pelo menos um ingresso | "A venda deve ter pelo menos um ingresso" |
-| O id da venda ainda não foi usado | "O id da venda: ... já está sendo usado" |
-| A venda está ligada a um evento | "A venda precisa ter ligação com algum evento" |
-| O evento existe no gerenciador | "O evento da venda não existe" |
-| O evento não é passado | "O evento já passou, não é possível vender um ingresso" |
-| CPF não repetido na mesma venda | "CPF repetido na mesma venda: ..." |
-| Capacidade do evento | "A capacidade do evento já atingiu seu limite" |
-| O evento tem modalidade (se há ingresso promocional) | "Esse evento não possui modalidade" |
+| Venda existe e tem ao menos um ingresso | "A venda deve ter pelo menos um ingresso" |
+| Id da venda não repetido | "O id da venda ... já está sendo usado" |
+| Evento existe | "O evento da venda não existe" |
+| Evento não é passado | "O evento já passou, não é possível vender um ingresso" |
+| CPF não repetido na venda | "CPF repetido na mesma venda" |
+| Capacidade | "A capacidade do evento já atingiu seu limite" |
 | Cota promocional | "Não há vagas promocionais restantes" |
 
-As duas regras de quantidade são:
-
+```
 vendidos + novos <= capacidade
-
 promocionais vendidos + novos promocionais <= limite promocional
+```
 
-### Disponibilidade
+**Disponibilidade:** `capacidade - vendidos` (geral) e `limite promocional - promocionais vendidos` (promocional; 0 se o evento não tem cota).
 
-A disponibilidade geral e a promocional de um evento são:
+**Singleton.** `GerenciadorEventos` tem uma única instância, então telas, testes e consultas veem os mesmos dados. Por isso a carga roda uma vez só.
 
-disponibilidade = capacidade - vendidos
+**`instanceof Promocional`.** Usado apenas para contar a cota promocional, nunca para calcular preço. Alternativa: um `isPromocional()` em `Ingresso`.
 
-disponibilidade promocional = limite promocional - promocionais vendidos
+**Consultas.** O gerenciador cria a `ConsultasGerenciais` com as suas listas e repassa a chamada, dando um ponto único de entrada para a interface sem repetir lógica.
 
-Se o evento não tem modalidade configurada, não existe cota promocional e
-`consultarDisponibilidadePromocional` devolve 0.
+## Parte C – Interface Vaadin
 
-### Diferenças em relação ao diagrama de classes
+| Tela | O que faz |
+|---|---|
+| Eventos | Lista eventos futuros e realizados, com vagas, ocupação e arrecadação |
+| Registrar venda | Comprador + vários ingressos de modalidades diferentes; mostra a mensagem da regra violada |
+| Novo evento | Cadastra o evento e a sua configuração promocional (desconto e cota) |
+| Vendas | Lista as vendas e os ingressos de cada uma, com o total |
+| Consultas | Consultas gerenciais, incluindo a entrada antecipada |
 
-- O `GerenciadorEventos` é um Singleton (`getInstance()`).
-- `carregarDadosIniciais()` declara `throws IOException`, pois a leitura de
-  arquivos pode falhar.
-- Acrescentamos: `cadastrarEvento`, `buscarEvento`, `cadastrarModalidade`,
-  `buscarModalidade`, `cadastrarVenda`, `consultarDisponibilidadePromocional`,
-  `listarEventosRealizados` e `consultarPercentualOcupacaoEvento`.
-- `listarEventosFuturos()` e `calcularArrecadacaoTotal(...)` ficam no
-  `GerenciadorEventos`, como no diagrama, mas repassam a chamada para a
-  `ConsultasGerenciais`.
+**Decisões**
 
-### Testes
+1. **Carga única em `CargaInicial`** (um `CommandLineRunner`), executada ao iniciar. Chamá-la em mais de um lugar derruba a inicialização por id de evento repetido.
+2. **A tela de venda lista todos os eventos**, inclusive os realizados, para dar para demonstrar a rejeição por “evento já passou”.
+3. **Novo evento cria também a `ModalidadeEvento`.** Sem ela o evento não aceitaria ingressos promocionais.
+4. **Erros do serviço viram notificação** na tela (`ex.getMessage()`).
 
-Os testes ficam em `src/main/java/br/edu/exemplo` e são executados, na raiz do
-repositório (os arquivos CSV são lidos a partir da pasta `dados/`), com:
+## Testes
 
-```bash
+Na raiz do repositório:
+
+```
 ./mvnw -q compile
+java -cp target/classes br.edu.exemplo.TesteModelo
 java -cp target/classes br.edu.exemplo.TesteCarga
 java -cp target/classes br.edu.exemplo.TesteVenda
 ```
 
-1. `TesteCarga`: confere se a carga gera 5 eventos, 14 vendas e 290 ingressos,
-   que é a contagem das linhas de dados dos arquivos CSV.
-2. `TesteVenda`: três casos. (1) venda válida no E005 (com 15 ingressos vendidos
-   e capacidade 60, restam 43 depois de 2 novos); (2) venda com 7 promocionais,
-   rejeitada pela cota, e a disponibilidade continua 43; (3) venda no E001,
-   rejeitada por evento passado.
+- `TesteModelo`: preços, arredondamento, validações e consultas, com `[OK]` ou `[FALHOU]`.
+- `TesteCarga`: 5 eventos, 14 vendas, 290 ingressos (a contagem das linhas dos CSV).
+- `TesteVenda`: venda válida no E005, cota promocional estourada (a disponibilidade não muda) e evento passado.
 
-**Observação para a demonstração:** como o `isPassado()` depende da data
-de execução, depois de 12/12/2026 nenhum evento dos CSV aceita novas vendas.
-Nesse caso, é preciso cadastrar um evento com data futura (e a sua modalidade)
-antes de demonstrar a venda válida.
----
+## Roteiro da demonstração
 
-## Parte C – Interface Vaadin, README e demonstração
+1. Abrir Eventos e mostrar a carga (futuros e realizados).
+2. Venda válida em evento futuro com Inteira, Meia (com justificativa), VIP e Promocional.
+3. Venda inválida: evento passado.
+4. Venda inválida: promocionais acima da cota.
+5. Consultas gerenciais, com a entrada antecipada.
 
-Nesta parte implementamos a interface web (pacote `br.edu.exemplo.ui`) com Vaadin. A interface **só chama** o `GerenciadorEventos` e a `ConsultasGerenciais`; nenhuma regra de negócio fica nas telas.
-
-### Como executar
-
-Requisitos: Java 21 ou superior e Maven (o projeto traz o `mvnw`). Rode na **raiz do repositório**, porque os CSV são lidos a partir da pasta `dados/`:
-
-    ./mvnw spring-boot:run
-
-Depois abra http://localhost:8080. A primeira execução baixa as dependências e demora mais.
-
-### Telas
-
-| Tela | Endereço | O que faz |
-| --- | --- | --- |
-| Eventos | `/` | Grids de eventos futuros e realizados, com vagas, ocupação e arrecadação. |
-| Novo evento | `/novo-evento` | Cadastra evento e modalidade (desconto e cota promocionais); mostra o erro de ID duplicado. |
-| Registrar venda | `/registrar-venda` | Monta uma venda com vários ingressos e confirma; exibe a mensagem da regra violada. |
-| Vendas | `/vendas` | Lista as vendas de um evento e os ingressos da venda selecionada. |
-| Consultas | `/consultas` | Arrecadação por modalidade, entrada antecipada por evento, ranking e ocupação. |
-
-### Decisões da interface
-
-**1. Carga dos dados uma única vez.** A classe `CargaInicial` implementa `CommandLineRunner` e chama `carregarDadosIniciais()` quando o app sobe. Como o `GerenciadorEventos` é Singleton e a carga falha se for repetida, ela não pode ficar dentro de uma tela, que seria recriada a cada acesso.
-
-**2. Erros do serviço viram mensagem na tela.** Cada botão captura a exceção do serviço (`RuntimeException`) e mostra o texto dela em uma `Notification`. Assim, a mensagem da regra violada (capacidade, cota promocional, CPF repetido, evento passado) é exatamente a do serviço.
-
-**3. IDs gerados pela interface.** O usuário não digita o ID da venda nem do ingresso: a tela gera IDs únicos (`VUI-...` e `ING-...`) para não violar a regra de IDs únicos.
-
-**4. Dados em memória.** Os dados vivem na memória do Singleton. Ao reiniciar o app, eventos e vendas cadastrados pela interface se perdem e a carga dos CSV roda de novo.
-
-### Roteiro da demonstração
-
-1. **Carga de dados:** abrir a tela Eventos e mostrar os 5 eventos (futuros e realizados) com vagas, ocupação e arrecadação.
-2. **Venda válida com modalidades mistas:** em Registrar venda, escolher um evento futuro (E003 ou E005), adicionar uma Inteira, uma Meia (com justificativa) e um VIP, com CPFs diferentes de 11 dígitos, e confirmar. Mostrar o total na mensagem.
-3. **Venda inválida:** tentar vender no E001, que já passou (mensagem de evento passado), e tentar uma venda com mais ingressos promocionais do que a cota restante em um evento futuro (mensagem de cota). Voltar em Eventos e mostrar que nada ficou pela metade.
-4. **Consultas gerenciais:** abrir a tela Consultas e mostrar arrecadação por modalidade, ranking e ocupação.
-5. **Entrada antecipada:** na mesma tela, mostrar a quantidade de ingressos com entrada antecipada por evento (os VIP) e explicar que vem do método `permiteEntradaAntecipada()`.
-
-Observação: os CSV têm eventos de datas diferentes e `isPassado()` depende do dia da execução. Depois de 12/12/2026, nenhum evento dos CSV aceita venda nova; nesse caso, cadastrar um evento futuro em Novo evento antes do passo 2.
+**Atenção à data:** depois de 12/12/2026 nenhum evento dos CSV aceita venda. Nesse caso, cadastre antes um evento com data futura em “Novo evento”.
